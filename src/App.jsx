@@ -133,6 +133,11 @@ export default function App() {
     machine: ok(prices?.countries[loc.country]?.electricity),
   };
   const useFetched = cat => mode[cat] === 'fetched' && fetched[cat] != null;
+  // What each category actually uses, shown everywhere a price appears so the source is never ambiguous.
+  const CATS = { material: 'Material', labour: 'Labour', machine: 'Machine' };
+  const usingCustom = Object.keys(CATS).filter(c => !useFetched(c));
+  const badge = cat => <span className={'badge ' + (useFetched(cat) ? 'fetched' : 'custom')}>{useFetched(cat) ? 'Fetched' : 'Custom'}</span>;
+  const setAll = m => { setMode({ material: m, labour: m, machine: m }); if (m === 'custom') setCustomOpen(true); };
 
   // Custom prices are per city in local currency. Defaults are the USD defaults converted at today's rate.
   const fxr = loc.currency === 'USD' ? 1 : rate;
@@ -212,13 +217,14 @@ export default function App() {
           <span className="rate-label">{label}</span>
           <Toggle label={label} value={mode[cat]} onChange={m => { setMode(s => ({ ...s, [cat]: m })); if (m === 'custom' && cat !== 'material') setCustomOpen(true); }} />
         </div>
+        <p className="in-use">In use: {badge(cat)}{mode[cat] === 'fetched' && !f && <small> no open data, so your custom price applies</small>}</p>
         {f ? (
           <>
             <div className={'rate-value' + (useFetched(cat) ? '' : ' unused')}>{cur}{round(f.value * scale).toLocaleString()}<small>/{unit}</small></div>
             <p className="hint">{f.converted ? `${f.converted}. ` : ''}{cite(f)}</p>
           </>
         ) : (
-          <p className="hint">No open data for {cat === 'material' ? matName : city}. {mode[cat] === 'fetched' ? 'Using custom price.' : ''}</p>
+          <p className="hint">No open data for {cat === 'material' ? matName : city}.</p>
         )}
         {/* Custom material price lives right here whenever it is the one in use. */}
         {cat === 'material' && !useFetched('material') && materialInputs}
@@ -316,6 +322,7 @@ export default function App() {
           </Step>
 
           <Step n="4" title={`Rates · ${city}`}>
+            <p className="hint">Set all: <button className="link" onClick={() => setAll('fetched')}>Fetched</button> · <button className="link" onClick={() => setAll('custom')}>Custom</button></p>
             {priceErr && <p className="hint error">{priceErr}. Custom prices only.</p>}
             {fetchedRow('material', 'Material', u.perMass[0], u.perMass[1])}
             {fetchedRow('labour', 'Labour', 'hr')}
@@ -323,7 +330,7 @@ export default function App() {
             {useFetched('machine') && <p className="hint">Machine rate = power (kW) × electricity. Energy only: excludes depreciation, maintenance and tooling.</p>}
 
             <details className="more" open={customOpen} onToggle={e => setCustomOpen(e.currentTarget.open)}>
-              <summary>Custom prices</summary>
+              <summary>Custom prices {usingCustom.length ? <span className="badge custom">In use: {usingCustom.map(c => CATS[c]).join(', ')}</span> : <span className="badge off">Not in use</span>}</summary>
               <div className="more-body">
                 <p className="hint">Used where a rate is set to Custom or has no open data. Saved per city in {loc.currency}.</p>
                 <span className="label">Material: {matName}{useFetched('material') ? ' (not used while Material is on Fetched)' : ''}</span>
@@ -410,7 +417,11 @@ export default function App() {
           ) : (
             <section className="panel">
               <div className="panel-head">
-                <div><h1>Estimate</h1><p className="lead">{file.name} · {matName} · {city} ({loc.currency})</p></div>
+                <div>
+                  <h1>Estimate</h1>
+                  <p className="lead">{file.name} · {matName} · {city} ({loc.currency})</p>
+                  <p className="lead sources">Prices: {Object.entries(CATS).map(([c, l]) => <span key={c}>{l} {badge(c)}</span>)}</p>
+                </div>
                 <button className="btn" onClick={() => setView('analysis')}>View analysis</button>
               </div>
               {q.error ? <p className="hint error">{q.error}</p> : (
@@ -444,7 +455,7 @@ export default function App() {
                       <h3>Breakdown · {qty} pcs</h3>
                       {[['Material', q.materialCost, `${q.sheets} × ${money(q.sheetCost)} (${fmt(q.sheetWeight, u.mass, 1)}/sheet)`], ['Labour', q.labourCost], ['Machine', q.machineCost]].map(([k, v, sub]) => (
                         <div className="bar-row" key={k}>
-                          <div className="bar-top"><span>{k}{sub && <small>{sub}</small>}</span><b>{money(v)}</b></div>
+                          <div className="bar-top"><span>{k} {badge(k.toLowerCase())}{sub && <small>{sub}</small>}</span><b>{money(v)}</b></div>
                           <div className="bar"><i style={{ width: `${q.total ? (v / q.total) * 100 : 0}%` }} /></div>
                         </div>
                       ))}
