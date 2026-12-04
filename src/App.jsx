@@ -94,9 +94,8 @@ export default function App() {
   const [matEdits, setMatEdits] = usePersisted('sc-material-dims', {}); // { material: { density, sheetL, ... } }
   const [matCustom, setMatCustom] = usePersisted('sc-custom-material', {}); // { city: { material: { pricePerKg, sheetPrice } } } local currency
   const [mode, setMode] = usePersisted('sc-mode', { material: 'fetched', labour: 'fetched', machine: 'custom' });
-  const [qtyText, setQtyText] = usePersisted('sc-qty', '10, 20, 60, 100');
+  const [qtyInput, setQtyInput] = usePersisted('sc-quantity', 100);
   const [ops, setOps] = usePersisted('sc-ops', DEFAULT_OPS); // op.rates[city] = custom labour/machine rates in local currency
-  const [qtyPick, setQtyPick] = useState(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [part, setPart] = useState({ length: 250, width: 250, thickness: 2 });
   const [file, setFile] = useState(null);
@@ -161,10 +160,9 @@ export default function App() {
     machineRate: useFetched('machine') ? round(n(o.kw) * fetched.machine.value) : n(opRate(o, 'machineRate')),
   }));
 
-  // "10, 20, 60" -> [10, 20, 60]: whole numbers > 0, de-duplicated, ascending.
-  const qtys = [...new Set(qtyText.split(/[\s,;]+/).map(Number).filter(v => Number.isInteger(v) && v > 0))].sort((a, b) => a - b);
-  const quoteFor = qty => quote({
-    qty,
+  const qty = Number.isInteger(+qtyInput) && +qtyInput > 0 ? +qtyInput : null; // whole number > 0, else invalid
+  const q = quote({
+    qty: qty ?? 1,
     part: { length: n(part.length), width: n(part.width), thickness: n(part.thickness) },
     sheet: { length: n(mat.sheetL), width: n(mat.sheetW), gap: n(mat.gap), margin: n(mat.margin) },
     material: useFetched('material')
@@ -172,9 +170,6 @@ export default function App() {
       : { density: n(mat.density), pricePerKg: n(custom.pricePerKg), sheetPrice: n(custom.sheetPrice) },
     operations: effOps,
   });
-  const qty = qtys.includes(qtyPick) ? qtyPick : qtys[0] ?? 1;
-  const q = quoteFor(qty);
-  const qList = !q.error ? qtys.map(v => ({ qty: v, ...quoteFor(v) })) : [];
   const money = v => cur + (v ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmt = (v, [label, f], dp = 2) => `${(+(v * f).toFixed(dp)).toLocaleString()} ${label}`;
 
@@ -278,10 +273,10 @@ export default function App() {
               </label>
             </div>
             <label className="field">
-              <span>Quantity (one or more, e.g. 10, 20, 60)</span>
-              <input value={qtyText} inputMode="numeric" onChange={e => setQtyText(e.target.value)} aria-invalid={!qtys.length} />
+              <span>Quantity (pcs)</span>
+              <input type="number" min="1" step="1" value={qtyInput} onChange={e => setQtyInput(e.target.value)} aria-invalid={!qty} />
             </label>
-            {!qtys.length && <p className="hint error">Enter at least one whole number above 0.</p>}
+            {!qty && <p className="hint error">Enter a whole number above 0.</p>}
           </Step>
 
           <Step n="3" title="Material">
@@ -376,7 +371,7 @@ export default function App() {
 
           <div className="actions">
             <button className="btn" disabled={!file} onClick={() => setView('analysis')}><Icon d={ICONS.search} />Analyse only</button>
-            <button className="btn primary" disabled={!file || !qtys.length} onClick={() => setView('estimate')}>Estimate cost</button>
+            <button className="btn primary" disabled={!file || !qty} onClick={() => setView('estimate')}>Estimate cost</button>
           </div>
           {!file && <p className="hint center">Upload a part file to enable these.</p>}
         </aside>
@@ -396,7 +391,7 @@ export default function App() {
             <section className="panel">
               <div className="panel-head">
                 <div><h1>Analysis</h1><p className="lead">{file.name} · {file.source === 'step' ? 'STEP model' : `PDF drawing, ${file.pages} page(s)`}</p></div>
-                <button className="btn primary" disabled={!qtys.length} onClick={() => setView('estimate')}>Estimate cost</button>
+                <button className="btn primary" disabled={!qty} onClick={() => setView('estimate')}>Estimate cost</button>
               </div>
               <div className="kpis">
                 <div className="kpi"><span>Flat blank</span><b>{fmt(n(part.length), u.len, 1)} × {fmt(n(part.width), u.len, 1)}</b></div>
@@ -432,23 +427,6 @@ export default function App() {
                     <div className="kpi"><span>Sheets</span><b>{q.sheets}</b></div>
                     <div className="kpi"><span>Parts / sheet</span><b>{q.perSheet} <small>({(q.utilization * 100).toFixed(0)}% use)</small></b></div>
                   </div>
-
-                  {qList.length > 1 && (
-                    <div className="block">
-                      <h3>Cost by quantity <small>select a row for its breakdown</small></h3>
-                      <table className="data">
-                        <thead><tr><th>Qty</th><th>Sheets</th><th>Material</th><th>Labour</th><th>Machine</th><th>Total</th><th>Per unit</th></tr></thead>
-                        <tbody>
-                          {qList.map(r => (
-                            <tr key={r.qty} className={r.qty === qty ? 'current' : undefined}>
-                              <td><button className="link" aria-pressed={r.qty === qty} onClick={() => setQtyPick(r.qty)}>{r.qty} pcs</button></td>
-                              <td>{r.sheets}</td><td>{money(r.materialCost)}</td><td>{money(r.labourCost)}</td><td>{money(r.machineCost)}</td><td>{money(r.total)}</td><td>{money(r.perUnit)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
 
                   <div className="split">
                     <div className="block">

@@ -21,9 +21,9 @@ npm run build && npm start   # production
 
 ## Prices by location
 
-Next to the upload box, pick **Material**, **Location** (Davidson NC, Chennai, Pune, Shanghai, Shenzhen, Prague) , **Units** (metric or imperial, display only; costs are always calculated in mm/kg) and **Quantities** (one or more, e.g. `10, 20, 60`; the cost panel compares them and shows the breakdown for the one you select). Costs are shown in the location's currency.
+Next to the upload box, pick **Material**, **Location** (Davidson NC, Chennai, Pune, Shanghai, Shenzhen, Prague), **Units** (metric or imperial, display only; costs are always calculated in mm/kg) and **Quantity** (number of pieces to produce). Costs are shown in the location's currency.
 
-The **Prices for <city>** panel shows the fetched prices on the left (read-only, with sources), each with a Custom/Fetched switch. The expandable **Custom prices** section on the right holds your own material price (or fixed sheet price) and per-operation labour and machine rates. Custom prices are saved per city in local currency; defaults are the USD defaults converted at today's rate. Custom is used for any category switched to Custom, or where no fetched price exists. The **Material dimensions** panel holds each material's sheet size, density, gap and edge margin, prefilled with defaults and editable per material. Edits are saved in your browser.
+Step **4 Rates** in the sidebar shows the fetched price for Material, Labour and Machine (electricity), each with a Fetched/Custom switch and an **In use** badge; **Set all** switches all three. The expandable **Custom prices** section holds your material price (or fixed sheet price) and per-operation labour and machine rates, saved per city in local currency (defaults are the USD defaults converted at today's rate). A category set to Custom uses only custom prices; one set to Fetched falls back to custom only where no open data exists, and the badge says so. The estimate shows which source each cost line used. Sheet size, density, gap and margin are under **Material → Overrides**. Settings are saved in your browser.
 
 | Data | Source (free, no key) |
 |---|---|
